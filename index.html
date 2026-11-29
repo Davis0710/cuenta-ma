@@ -357,9 +357,9 @@ function vDavid(){
     <div class="list"><div class="row"><span>Tiene que pagar</span><span class="num">${fmt(c.total)}</span></div>
     ${c.pagos.map(p=>`<div class="row"><span>Pagó${p.fecha?' el '+fdate(p.fecha):''} <button class="x" data-editpago="${p.id}">corregir</button> <button class="x" data-delpago="${p.id}">borrar</button></span><span class="num">${fmt(p.monto)}</span></div>`).join('')}
     <div class="row total"><span>${falta>=-1?'Falta':'Pagó de más'}</span><span class="num">${fmt(Math.abs(falta))}</span></div></div>
-    ${ed?'<div class="msg ok">Corrigiendo un pago. Poné el monto correcto.</div>':''}
-    <label>${ed?'Monto correcto':'Monto que te pagó (puede ser parcial)'}<input id="pMonto" inputmode="decimal" value="${(ed?+ed.monto:Math.max(0,falta)).toFixed(2).replace('.',',')}"></label>
-    <label>Fecha<input id="pFecha" type="date" value="${ed&&ed.fecha?ed.fecha:hoy()}"></label>
+    ${ed?'<div class="msg ok">Corrigiendo un pago. Podés cambiar el monto y también el mes (arriba).</div>':''}
+    <label>${ed?'Monto correcto':'Monto que te pagó (puede ser parcial)'}<input id="pMonto" inputmode="decimal" value="${P.monto!=null?esc(P.monto):(ed?+ed.monto:Math.max(0,falta)).toFixed(2).replace('.',',')}"></label>
+    <label>Fecha<input id="pFecha" type="date" value="${P.fecha||(ed&&ed.fecha?ed.fecha:hoy())}"></label>
     <div class="grid2"><button class="btn primary" id="pGo">${ed?'Guardar corrección':'Guardar pago'}</button>${ed?'<button class="btn" id="pCancel">Cancelar</button>':''}</div></div>`}
   if(dtab==='ajuste'){const ms=mesesHist().concat([add(abierto(),1)]);
     h+=`<div class="card form"><label>Mes<select id="aMes">${ms.map(m=>`<option value="${m}" ${m===abierto()?'selected':''}>${mname(m,true)}</option>`).join('')}</select></label><label>Monto (negativo para descontar)<input id="aMonto" inputmode="decimal" placeholder="-68000"></label><label>Motivo<input id="aMot" placeholder="Pasajes"></label><button class="btn primary block" id="aGo">Guardar ajuste</button></div>`}
@@ -451,6 +451,7 @@ function shareHTML(){
 /* ---------- render ---------- */
 const ICON={inicio:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',anotar:'<path d="M12 5v14M5 12h14"/>',gastos:'<path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 9h6M9 13h6"/>',historial:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',ajustes:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',david:'<path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/>'};
 function render(){
+  busy=false;
   const app=document.getElementById('app'),tabs=document.getElementById('tabs');
   if(!KEY){app.innerHTML=`<div class="center"><h1>Naranja Ma</h1><p class="muted">Abrí la app desde el link que te mandó David por WhatsApp.</p></div>`;tabs.hidden=true;return}
   if(!D){return}
@@ -463,8 +464,10 @@ function render(){
 }
 /* ---------- eventos ---------- */
 function ok(x){flash={t:'ok',x};render()}function err(x){flash={t:'err',x};render()}
+let busy=false;
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button,a');if(!t)return;const ds=t.dataset;
+  if(['fGo','pGo','aGo','rSave','cGo'].includes(t.id)){if(busy)return;busy=true;t.disabled=true;setTimeout(()=>{busy=false},4000)}
   if(ds.go){if(ds.m)sel=ds.m;else if(ds.go==='gastos')sel=null;if(ds.go==='anotar'&&(view!=='anotar'||F.editId)){F={forma:F.forma||'Zeta',cuotas:F.cuotas||6}}go(ds.go);return}
   if(ds.sel){sel=ds.sel;cardFor=null;render();return}
   if(ds.chart){ls.set('cm-chart',ds.chart);render();return}
@@ -496,6 +499,7 @@ document.addEventListener('click',async e=>{
     const n=sec.items.filter(i=>i.on).length;parsed=null;sel=mes;await db.update(up);ok(n+' compras cargadas en el resumen de '+mname(mes)+'.');return}
   if(t.id==='pGo'){const m=document.getElementById('pMes').value,v=parseMonto(document.getElementById('pMonto').value);if(!(v>0))return err('Poné el monto.');const obj={mes:m,monto:v,fecha:document.getElementById('pFecha').value||null};
     if(P.editId&&D.pagos[P.editId]){const id=P.editId;P={mes:m};await db.set('pagos/'+id,obj);ok('Pago corregido.');return}
+    const cm=calc(m);if(!P.editId&&cm.pagado+v>cm.total+1&&P.confirm!==m+v){P.confirm=m+v;P.monto=document.getElementById('pMonto').value;P.fecha=obj.fecha;return err(`Ojo: ${mname(m)} es de ${fmt(cm.total)} y ya tiene ${fmt(cm.pagado)} pagado. Con este pago quedaría ${fmt(cm.pagado+v-cm.total)} de más. Revisá el mes. Si está bien, tocá Guardar pago otra vez.`)}
     P={mes:m};await db.push('pagos',obj);ok('Pago de '+fmt(v)+' guardado en '+mname(m)+'.');return}
   if(t.id==='aGo'){const m=document.getElementById('aMes').value,v=parseMonto(document.getElementById('aMonto').value);if(!v)return err('Poné el monto.');await db.push('ajustes',{mes:m,monto:v,motivo:document.getElementById('aMot').value.trim()||'Ajuste'});ok('Ajuste guardado.');return}
   if(t.id==='shCopy'){const txt=mensaje(sel);try{await navigator.clipboard.writeText(txt);ok('Texto copiado.')}catch(_){const r=document.createRange();r.selectNodeContents(document.getElementById('waTxt'));const s=getSelection();s.removeAllRanges();s.addRange(r)}return}
@@ -506,7 +510,7 @@ document.addEventListener('click',async e=>{
 function readF(){const g=id=>{const el=document.getElementById(id);return el?el.value:undefined};const m=g('fMonto');if(m!==undefined)F.monto=m;const c=g('fCom');if(c!==undefined)F.com=c;const f=g('fFecha');if(f!==undefined)F.fecha=f;const o=g('fOtra');if(o!==undefined)F.otra=o}
 document.addEventListener('input',e=>{const id=e.target.id;if(['fMonto','fCom','fFecha','fOtra'].includes(id)){readF();const box=document.getElementById('impact');if(box)box.innerHTML=impactoHTML()}});
 document.addEventListener('change',async e=>{const t=e.target;
-  if(t.id==='pMes'){P={mes:t.value};flash=null;render();return}
+  if(t.id==='pMes'){P={mes:t.value,editId:P.editId};flash=null;render();return}
   if(t.id==='pdfIn'&&t.files[0]){flash={t:'ok',x:'Leyendo el PDF…'};render();try{prepare(parseStatement(await readPdf(t.files[0])))}catch(_){flash={t:'err',x:'No pude leer el PDF. Mandámelo por el chat y lo cargo.'};parsed=null}render();return}
   if(!parsed)return;const sec=parsed.secs.find(s=>s.nombre===parsed.sec);
   if(t.id==='rSec'){parsed.sec=t.value;render();return}if(t.id==='rMes'){parsed.mes=t.value;render();return}
