@@ -97,6 +97,7 @@ td select,td input{padding:6px;font-size:.88rem}
 pre.wa{white-space:pre-wrap;font-family:var(--f-body);font-size:.86rem;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;max-height:240px;overflow:auto}
 .center{min-height:70vh;display:grid;place-content:center;text-align:center;gap:10px;padding:24px}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tap{cursor:pointer}.tap:active{transform:scale(.995)}.more{color:var(--violet);font-weight:700;font-size:.85rem;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -144,8 +145,8 @@ const KEY=ls.get('cm-key');const DAVID=ls.get('cm-modo')==='david';
 /* ---------- almacenamiento: Firebase si hay config, si no modo prueba local ---------- */
 const hasFB=!!(window.firebase&&FIREBASE_CONFIG.databaseURL);
 let D=null, ref=null, PRUEBA=!hasFB;
-const vacio=()=>({config:{tope:0,cierreDia:27,venceDia:10,cierres:{}},compras:{},anotados:{},pagos:{},ajustes:{},resumenes:{},desde:null});
-function norm(v){const d=Object.assign(vacio(),v||{});d.config=Object.assign(vacio().config,d.config||{});d.config.cierres=d.config.cierres||{};['compras','anotados','pagos','ajustes','resumenes'].forEach(k=>d[k]=d[k]||{});return d}
+const vacio=()=>({config:{tope:0,cierreDia:27,venceDia:10,cierres:{}},compras:{},anotados:{},pagos:{},ajustes:{},resumenes:{},dafna:{},desde:null});
+function norm(v){const d=Object.assign(vacio(),v||{});d.config=Object.assign(vacio().config,d.config||{});d.config.cierres=d.config.cierres||{};['compras','anotados','pagos','ajustes','resumenes','dafna'].forEach(k=>d[k]=d[k]||{});return d}
 const db={
   set(path,val){if(PRUEBA){setPath(D,path,val);saveLocal();render();return Promise.resolve()}return ref.child(path).set(val)},
   push(path,val){if(PRUEBA){const id='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);setPath(D,path+'/'+id,val);saveLocal();render();return Promise.resolve(id)}return ref.child(path).push(val).then(r=>r.key)},
@@ -204,7 +205,7 @@ function vInicio(){
   const ant=add(m,-1),ca=calc(ant);
   let h=`<header class="top"><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#FF5A00"/><text x="5" y="26" font-family="Bricolage Grotesque,system-ui,sans-serif" font-weight="700" font-size="16" textLength="22" lengthAdjust="spacingAndGlyphs" fill="#fff">Ma</text><rect x="31" y="9" width="3.5" height="22" rx="1.75" fill="#5B1A8E"/></svg><div><div class="eyebrow">Tarjeta adicional</div><h1><b>Naranja</b> <i>Ma</i></h1></div></div>${DAVID?'<span class="pill pend">Modo David</span>':''}</header>`;
   if(PRUEBA)h+=`<div class="banner">Modo prueba: los datos quedan solo en este teléfono hasta conectar Firebase.</div>`;
-  h+=`<div class="card"><div class="eyebrow">Resumen abierto · ${mname(m)}</div>
+  h+=`<div class="card tap" data-go="gastos" data-m="${m}" role="button" tabindex="0"><div class="kv"><div class="eyebrow">Resumen abierto · ${mname(m)}</div><span class="more">Ver detalle ›</span></div>
     <div class="big acc num">${fmt(c.total)}</div>
     <div class="muted small">Estimado a pagar · cierra el <b>${fdate(cierre(m))}</b> · vence el ${fdate(vence(m))}</div>
     ${tope?`${meter(c.total,tope)}<div class="kv small"><span>Tu tope: <b class="num">${fmt0(tope)}</b></span><span class="num">${c.total>tope?`<b style="color:var(--bad)">Te pasaste ${fmt0(c.total-tope)}</b>`:`Te quedan <b>${fmt0(tope-c.total)}</b>`}</span></div>`:`<button class="btn" data-go="ajustes">Poner un tope por mes</button>`}
@@ -212,7 +213,7 @@ function vInicio(){
   </div>`;
   h+=`<button class="btn primary block" data-go="anotar">+ Anotar un gasto</button>`;
   // resumen anterior
-  h+=`<section><h2>Resumen de ${mname(ant)}</h2><div class="card"><div class="kv"><span class="big num" style="font-size:1.8rem">${fmt(ca.total)}</span>${estado(ca)}</div><div class="muted small">${ca.real?'Según el resumen de Naranja':'Todavía no está cargado el resumen: es lo que anotaste'} · vence el ${fdate(vence(ant))}</div>${diffHTML(ant)}</div></section>`;
+  h+=`<section><h2>Resumen de ${mname(ant)}</h2><div class="card tap" data-go="gastos" data-m="${ant}" role="button" tabindex="0"><div class="kv"><span class="big num" style="font-size:1.8rem">${fmt(ca.total)}</span>${estado(ca)}</div><div class="muted small">${ca.real?'Según el resumen de Naranja':'Todavía no está cargado el resumen: es lo que anotaste'} · vence el ${fdate(vence(ant))}</div>${diffHTML(ant)}<span class="more">Ver detalle ›</span></div></section>`;
   // próximos
   h+=`<section><h2>Próximos meses</h2><div class="card fut">`;
   for(let k=1;k<=6;k++){const mm=add(m,k),x=calc(mm);if(!x.total)continue;h+=`<div class="f"><span>${mname(mm,true).replace(/ \d+$/,'')}</span>${tope?meter(x.total,tope):'<span></span>'}<span class="num">${fmt0(x.total)}</span></div>`}
@@ -345,8 +346,8 @@ function vAjustes(){
 let dtab='enviar';
 function vDavid(){
   let h=`<header class="top"><h1>Para David</h1></header>`;
-  if(flash)h+=`<div class="msg ${flash.t}">${esc(flash.x)}</div>`;
-  h+=`<div class="chips">${[['enviar','Enviar por WhatsApp'],['pdf','Cargar resumen'],['pago','Registrar pago'],['ajuste','Ajuste']].map(([k,l])=>`<button data-dtab="${k}" aria-pressed="${dtab===k}">${l}</button>`).join('')}<button data-go="ajustes">Tope y fechas</button></div>`;
+  if(flash)h+=`<div class="msg ${flash.t}">${esc(flash.x)}${flash.dafna&&lastParsed?' <button class="btn" id="goDafna" style="margin-top:8px">Elegir gastos para Dafna</button>':''}</div>`;
+  h+=`<div class="chips">${[['enviar','Enviar a Mamá'],['pdf','Cargar resumen'],['dafna','Dafna'],['pago','Registrar pago'],['ajuste','Ajuste']].map(([k,l])=>`<button data-dtab="${k}" aria-pressed="${dtab===k}">${l}</button>`).join('')}<button data-go="ajustes">Tope y fechas</button></div>`;
   if(dtab==='pdf'){
     if(!parsed)h+=`<label class="drop" for="pdfIn"><b style="font-family:var(--f-display);font-size:1.1rem">Subí el PDF del resumen</b><br><span class="muted">Leo las compras de la tarjeta de Ana y te muestro cómo quedan antes de guardar.</span></label><input id="pdfIn" type="file" accept="application/pdf" hidden>`;
     else h+=reviewHTML();
@@ -363,6 +364,7 @@ function vDavid(){
     <div class="grid2"><button class="btn primary" id="pGo">${ed?'Guardar corrección':'Guardar pago'}</button>${ed?'<button class="btn" id="pCancel">Cancelar</button>':''}</div></div>`}
   if(dtab==='ajuste'){const ms=mesesHist().concat([add(abierto(),1)]);
     h+=`<div class="card form"><label>Mes<select id="aMes">${ms.map(m=>`<option value="${m}" ${m===abierto()?'selected':''}>${mname(m,true)}</option>`).join('')}</select></label><label>Monto (negativo para descontar)<input id="aMonto" inputmode="decimal" placeholder="-68000"></label><label>Motivo<input id="aMot" placeholder="Pasajes"></label><button class="btn primary block" id="aGo">Guardar ajuste</button></div>`}
+  if(dtab==='dafna')h+=dafnaHTML();
   if(dtab==='enviar'){const ms=mesesHist();if(!sel||!ms.includes(sel))sel=ms.slice().reverse().find(m=>cargado(m))||ms[ms.length-1];
     h+=`<nav class="months">${ms.map(x=>`<button data-sel="${x}" aria-pressed="${x===sel}">${mshort(x)}</button>`).join('')}</nav>`+shareHTML()}
   return h;
@@ -380,7 +382,7 @@ function parseStatement(text){
     if(/^(Otros\b|Total\b)|IVA Operaciones/i.test(l)){cur=null;continue}if(!cur)continue;const m=l.match(rx);if(!m)continue;
     const imp=parseFloat(m[6].replace(/\./g,'').replace(',','.'));const plan=m[5];let forma='1 pago',cuotas=1,nota='',on=true;
     if(plan==='Zeta'){forma='Zeta';cuotas=3}else if(/^\d{2}\/\d{2}$/.test(plan)){const [a,b]=plan.split('/').map(Number);forma='Cuotas';cuotas=b;if(a>1){on=false;nota='Cuota '+plan+' de una compra anterior'}}
-    cur.items.push({fecha:'20'+m[3]+'-'+m[2]+'-'+m[1],comercio:titleCase(m[4]),forma,cuotas,valor:imp,importe:forma==='Cuotas'?+(imp*cuotas).toFixed(2):imp,on,nota})}
+    cur.items.push({fecha:'20'+m[3]+'-'+m[2]+'-'+m[1],comercio:titleCase(m[4]),plan,forma,cuotas,valor:imp,importe:forma==='Cuotas'?+(imp*cuotas).toFixed(2):imp,on,nota})}
   return {mes,cierreAct,cierreProx,secs};
 }
 function prepare(r){
@@ -425,7 +427,8 @@ async function drawCard(m){
   try{await document.fonts.ready}catch(_){}
   const c=calc(m),W=1080,P=72,DF='"Bricolage Grotesque", system-ui, sans-serif',BF='"Atkinson Hyperlegible", system-ui, sans-serif';
   const rows=filas(c),fut=[1,2].map(k=>[mname(add(m,k),true)+(add(m,k)>=abierto()?'  (estimado)':''),calc(add(m,k)).total]),ps=pasados(m);
-  const H=P+300+70+rows.length*64+40+70+fut.length*64+(ps.length?40+70+ps.length*64:0)+160;
+  const cs=(cargado(m)?reales():anot()).filter(x=>x.mes===m).map(x=>[(x.fecha?fdate(x.fecha)+' ':'')+(x.comercio||'Compra')+' ('+(x.forma==='Cuotas'?cuotasDe(x)+' cuotas':x.forma)+')',x.importe]);
+  const H=P+300+70+rows.length*64+40+(cs.length?70+cs.length*64+40:0)+70+fut.length*64+(ps.length?40+70+ps.length*64:0)+160;
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
   const K={bg:'#F3F5F2',paper:'#FFFFFF',ink:'#1B2A28',muted:'#5B1A8E',line:'#DDE3DF',acc:'#FF5A00',soft:'#FFE7D9',ok:'#2E7D4F',oksoft:'#DDF0E3'};
   const rr=(x,y,w,h,r,f)=>{g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);g.fillStyle=f;g.fill()};
@@ -437,7 +440,7 @@ async function drawCard(m){
   rr(sx,y+212,sw,48,24,okp?K.oksoft:K.soft);g.fillStyle=okp?K.ok:K.acc;g.fillText(st[0].toUpperCase()+st.slice(1),sx+20,y+246);y+=370;
   const section=t=>{g.fillStyle=K.ink;g.font='700 40px '+DF;g.fillText(t,P,y);y+=24};
   const list=items=>{rr(P-24,y,W-2*(P-24),items.length*64+16,20,K.paper);y+=8;items.forEach((it,i)=>{if(i){g.fillStyle=K.line;g.fillRect(P,y,W-2*P,2)}g.fillStyle=K.ink;g.font='400 32px '+BF;let lab=it[0];while(g.measureText(lab).width>W-2*P-330&&lab.length>4)lab=lab.slice(0,-2);if(lab!==it[0])lab+='…';g.fillText(lab,P,y+44);g.font='700 32px '+BF;g.fillStyle=it[2]||K.ink;const v=fmt(it[1]);g.fillText(v,W-P-g.measureText(v).width,y+44);y+=64});y+=8+64};
-  section('Cómo se arma');list(rows);section('Lo que viene');list(fut);
+  section('Cómo se arma');list(rows);if(cs.length){section('Tus compras de '+mcorto(m));list(cs)}section('Lo que viene');list(fut);
   if(ps.length){section('Meses anteriores');list(ps.map(x=>{const ok=x.hayPago&&Math.abs(x.pagado-x.total)<1;return [mname(x.m,true)+(ok?'  ✓ pagado':'  · '+estadoTxt(x)),x.total,ok?K.ok:K.acc]}))}
   g.fillStyle=K.muted;g.font='400 26px '+BF;g.fillText('Zeta se paga en 3: 1/3 del mes, 2/3 del anterior y 3/3 de dos meses atrás.',P,H-60);return cv;
 }
@@ -447,6 +450,57 @@ function shareHTML(){
   return `<div class="share card">${cardURL?`<img src="${cardURL}" alt="Resumen de ${mname(sel)}">`:'<p class="muted">Armando la imagen…</p>'}
   <div class="grid2"><button class="btn primary" id="shImg">Compartir imagen</button><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp con texto</a></div>
   <button class="btn" id="shCopy">Copiar texto</button><pre class="wa" id="waTxt">${esc(txt)}</pre></div>`;
+}
+/* --- Dafna --- */
+let lastParsed=null,dpick=null,dsel=null;
+const planTxt=p=>!p?'':p==='01'?'1 pago':p==='Zeta'?'Zeta':/^\d{2}\/\d{2}$/.test(p)?'cuota '+p:p;
+function abrirPick(r,secName){
+  if(!r)return;const sec=secName||((r.secs.find(s=>/^dafna$/i.test(s.nombre))||r.secs[0]).nombre);const S2=r.secs.find(s=>s.nombre===sec);
+  const prev=(D.dafna[r.mes]&&D.dafna[r.mes].items)||[];
+  dpick={mes:r.mes,sec,secs:r.secs.map(s=>s.nombre),items:S2.items.map(it=>{const was=prev.find(p=>p.fecha===it.fecha&&Math.abs(p.monto-it.valor)<1);return {fecha:it.fecha,comercio:it.comercio,plan:it.plan||(it.forma==='Zeta'?'Zeta':''),valor:it.valor,monto:was?was.monto:it.valor,on:prev.length?!!was:/^dafna$/i.test(sec)}})};
+}
+const dTotal=m=>((D.dafna[m]&&D.dafna[m].items)||[]).reduce((a,i)=>a+(+i.monto||0),0);
+function dafnaHTML(){
+  let h='';
+  if(dpick){const p=dpick;
+    h+=`<div class="card form"><div class="eyebrow">Gastos para Dafna · resumen de ${mname(p.mes)}</div>`;
+    if(p.secs)h+=`<label>Tarjeta<select id="dfSec">${p.secs.map(n=>`<option ${n===p.sec?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
+    h+=`<div class="muted small">Marcá los que le toca pagar a ella. Podés cambiar el monto (por ejemplo, si es Zeta y solo paga 1/3).</div>`;
+    h+=`<div class="tbl"><table><thead><tr><th></th><th>Fecha</th><th>Detalle</th><th class="r">Monto</th></tr></thead><tbody>${p.items.map((it,i)=>`<tr><td><input type="checkbox" data-di="${i}" ${it.on?'checked':''} style="width:auto" aria-label="Elegir"></td><td class="num">${fdate(it.fecha)}</td><td>${esc(it.comercio)}<div class="muted" style="font-size:.76rem">${planTxt(it.plan)}</div></td><td class="r"><input data-dm="${i}" inputmode="decimal" value="${String(it.monto.toFixed(2)).replace('.',',')}" style="width:110px;text-align:right"></td></tr>`).join('')||'<tr><td colspan="4" class="muted">No hay gastos en esta tarjeta.</td></tr>'}</tbody></table></div>`;
+    const on=p.items.filter(i=>i.on);
+    h+=`<div class="kv"><span class="muted">${on.length} gastos</span><b class="num">${fmt(on.reduce((a,i)=>a+i.monto,0))}</b></div><div class="grid2"><button class="btn primary" id="dfSave">Guardar para Dafna</button><button class="btn" id="dfCancel">Cancelar</button></div></div>`;
+    return h;
+  }
+  h+=`<div class="card form">${lastParsed?`<button class="btn primary" id="goDafna">Elegir gastos del resumen de ${mname(lastParsed.mes)}</button><div class="muted small">o subí otro PDF:</div>`:''}<label class="drop" for="dfPdf"><b style="font-family:var(--f-display)">Subí el PDF del resumen</b><br><span class="muted">Después elegís qué gastos le tocan a Dafna.</span></label><input id="dfPdf" type="file" accept="application/pdf" hidden></div>`;
+  const ms=Object.keys(D.dafna).sort().reverse();
+  if(ms.length){h+=`<section><h2>Gastos guardados de Dafna</h2><div class="list">${ms.map(m=>{const x=D.dafna[m];return `<div class="row"><span><b>${mname(m,true)}</b> ${x.pagado?'<span class="pill ok">Pagó</span>':'<span class="pill pend">Pendiente</span>'}</span><span class="num">${fmt(dTotal(m))}</span><span class="sub"><button class="x" data-dfver="${m}">compartir</button> <button class="x" data-dfpago="${m}">${x.pagado?'marcar pendiente':'marcar pagado'}</button> <button class="x" data-dfedit="${m}">cambiar</button> <button class="x" data-dfdel="${m}">borrar</button></span></div>`}).join('')}</div></section>`}
+  if(dsel&&D.dafna[dsel]){const txt=mensajeDafna(dsel);
+    if(dcardFor!==dsel+dTotal(dsel)){dcardFor=dsel+dTotal(dsel);dcardURL=null;drawDafna(dsel).then(cv=>{dcardURL=cv.toDataURL('image/png');if(view==='david'&&dtab==='dafna')render()})}
+    h+=`<section><h2>Mandar a Dafna · ${mname(dsel)}</h2><div class="share card">${dcardURL?`<img src="${dcardURL}" alt="Gastos de Dafna">`:'<p class="muted">Armando la imagen…</p>'}<div class="grid2"><button class="btn primary" id="dfImg">Compartir imagen</button><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp con texto</a></div><button class="btn" id="dfCopy">Copiar texto</button><pre class="wa">${esc(txt)}</pre></div></section>`}
+  return h;
+}
+let dcardURL=null,dcardFor=null;
+function mensajeDafna(m){const x=D.dafna[m];const L=['*Gastos para Dafna · Resumen de '+mname(m)+'*','Total: *'+fmt(dTotal(m))+'*','Vence el '+fdate(vence(m))+(x.pagado?' · pagado ✅':''),''];
+  (x.items||[]).forEach(i=>L.push('• '+(i.fecha?fdate(i.fecha)+' ':'')+i.detalle+(planTxt(i.plan)?' ('+planTxt(i.plan)+')':'')+': '+fmt(i.monto)));return L.join('\n')}
+async function drawDafna(m){
+  try{await document.fonts.ready}catch(_){}
+  const x=D.dafna[m],items=x.items||[],W=1080,P=72,DF='"Bricolage Grotesque", system-ui, sans-serif',BF='"Atkinson Hyperlegible", system-ui, sans-serif';
+  const H=P+300+70+items.length*64+40+140;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+  const K={bg:'#F3F5F2',paper:'#FFFFFF',ink:'#1B2A28',vio:'#5B1A8E',line:'#DDE3DF',acc:'#FF5A00',ok:'#2E7D4F'};
+  const rr=(x0,y0,w,h,r,f)=>{g.beginPath();g.roundRect?g.roundRect(x0,y0,w,h,r):g.rect(x0,y0,w,h);g.fillStyle=f;g.fill()};
+  g.fillStyle=K.bg;g.fillRect(0,0,W,H);let y=P;rr(P-24,y,W-2*(P-24),300,28,K.paper);
+  g.fillStyle=K.vio;g.font='700 26px '+BF;g.fillText(('Para Dafna · Resumen de '+mname(m)).toUpperCase(),P+8,y+62);
+  g.fillStyle=K.acc;g.font='700 104px '+DF;g.fillText(fmt(dTotal(m)),P+4,y+180);
+  g.fillStyle=x.pagado?K.ok:K.vio;g.font='400 34px '+BF;g.fillText('Vence el '+fdate(vence(m))+(x.pagado?'  ·  ✓ pagado':''),P+8,y+246);y+=370;
+  g.fillStyle=K.ink;g.font='700 40px '+DF;g.fillText('Tus gastos',P,y);y+=24;
+  rr(P-24,y,W-2*(P-24),items.length*64+16,20,K.paper);y+=8;
+  items.forEach((it,i)=>{if(i){g.fillStyle=K.line;g.fillRect(P,y,W-2*P,2)}g.fillStyle=K.ink;g.font='400 32px '+BF;let lab=(it.fecha?fdate(it.fecha)+' ':'')+it.detalle+(planTxt(it.plan)?' ('+planTxt(it.plan)+')':'');while(g.measureText(lab).width>W-2*P-320&&lab.length>4)lab=lab.slice(0,-2);g.fillText(lab,P,y+44);g.font='700 32px '+BF;const v=fmt(it.monto);g.fillText(v,W-P-g.measureText(v).width,y+44);y+=64});
+  return cv;
+}
+async function compartirCanvas(cv,name){
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));const file=new File([blob],name,{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name.replace('.png','')});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();ok('Imagen descargada. Mandala por WhatsApp.');
 }
 /* ---------- render ---------- */
 const ICON={inicio:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',anotar:'<path d="M12 5v14M5 12h14"/>',gastos:'<path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 9h6M9 13h6"/>',historial:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',ajustes:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',david:'<path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/>'};
@@ -466,7 +520,7 @@ function render(){
 function ok(x){flash={t:'ok',x};render()}function err(x){flash={t:'err',x};render()}
 let busy=false;
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('button,a');if(!t)return;const ds=t.dataset;
+  const t=e.target.closest('button,a,[data-go]');if(!t)return;const ds=t.dataset;
   if(['fGo','pGo','aGo','rSave','cGo'].includes(t.id)){if(busy)return;busy=true;t.disabled=true;setTimeout(()=>{busy=false},4000)}
   if(ds.go){if(ds.m)sel=ds.m;else if(ds.go==='gastos')sel=null;if(ds.go==='anotar'&&(view!=='anotar'||F.editId)){F={forma:F.forma||'Zeta',cuotas:F.cuotas||6}}go(ds.go);return}
   if(ds.sel){sel=ds.sel;cardFor=null;render();return}
@@ -496,14 +550,25 @@ document.addEventListener('click',async e=>{
   if(t.id==='rSave'){const sec=parsed.secs.find(s=>s.nombre===parsed.sec);const mes=parsed.mes;const up={};
     sec.items.filter(i=>i.on).forEach(it=>{up['compras/'+nuevaId()]={mes,fecha:it.fecha,comercio:it.comercio,forma:it.forma,cuotas:it.forma==='Zeta'?3:it.forma==='1 pago'?1:it.cuotas,importe:it.importe}});
     up['resumenes/'+mes]={cargado:Date.now()};if(parsed.cierreAct)up['config/cierres/'+mes]=parsed.cierreAct;if(parsed.cierreProx)up['config/cierres/'+mesDe(parsed.cierreProx)]=parsed.cierreProx;
-    const n=sec.items.filter(i=>i.on).length;parsed=null;sel=mes;await db.update(up);ok(n+' compras cargadas en el resumen de '+mname(mes)+'.');return}
+    const n=sec.items.filter(i=>i.on).length;lastParsed=parsed;parsed=null;sel=mes;await db.update(up);flash={t:'ok',x:n+' compras de Ana cargadas en el resumen de '+mname(mes)+'.',dafna:true};render();return}
+  if(t.id==='goDafna'){dtab='dafna';abrirPick(lastParsed);flash=null;render();return}
+  if(t.id==='dfCancel'){dpick=null;render();return}
+  if(t.id==='dfSave'){const items=dpick.items.filter(i=>i.on).map(i=>({fecha:i.fecha,detalle:i.comercio,plan:i.plan,monto:Math.round(i.monto*100)/100,tarjeta:dpick.sec}));if(!items.length)return err('Elegí al menos un gasto.');
+    const prev=D.dafna[dpick.mes]||{};const mes=dpick.mes;dpick=null;dsel=mes;await db.set('dafna/'+mes,{items,creado:Date.now(),pagado:!!prev.pagado,fechaPago:prev.fechaPago||null});ok(items.length+' gastos guardados para Dafna en '+mname(mes)+'.');return}
+  if(ds.dfver){dsel=ds.dfver;render();return}
+  if(ds.dfpago){const x=D.dafna[ds.dfpago];await db.update({['dafna/'+ds.dfpago+'/pagado']:!x.pagado,['dafna/'+ds.dfpago+'/fechaPago']:x.pagado?null:hoy()});return}
+  if(ds.dfedit){const x=D.dafna[ds.dfedit];if(lastParsed&&lastParsed.mes===ds.dfedit)abrirPick(lastParsed);else{dpick={mes:ds.dfedit,sec:'Dafna',secs:null,items:(x.items||[]).map(i=>({fecha:i.fecha,comercio:i.detalle,plan:i.plan,valor:i.monto,monto:i.monto,on:true}))}}render();return}
+  if(ds.dfdel){if(!conf())return;if(dsel===ds.dfdel)dsel=null;await db.remove('dafna/'+ds.dfdel);return}
   if(t.id==='pGo'){const m=document.getElementById('pMes').value,v=parseMonto(document.getElementById('pMonto').value);if(!(v>0))return err('Poné el monto.');const obj={mes:m,monto:v,fecha:document.getElementById('pFecha').value||null};
     if(P.editId&&D.pagos[P.editId]){const id=P.editId;P={mes:m};await db.set('pagos/'+id,obj);ok('Pago corregido.');return}
     const cm=calc(m);if(!P.editId&&cm.pagado+v>cm.total+1&&P.confirm!==m+v){P.confirm=m+v;P.monto=document.getElementById('pMonto').value;P.fecha=obj.fecha;return err(`Ojo: ${mname(m)} es de ${fmt(cm.total)} y ya tiene ${fmt(cm.pagado)} pagado. Con este pago quedaría ${fmt(cm.pagado+v-cm.total)} de más. Revisá el mes. Si está bien, tocá Guardar pago otra vez.`)}
     P={mes:m};await db.push('pagos',obj);ok('Pago de '+fmt(v)+' guardado en '+mname(m)+'.');return}
   if(t.id==='aGo'){const m=document.getElementById('aMes').value,v=parseMonto(document.getElementById('aMonto').value);if(!v)return err('Poné el monto.');await db.push('ajustes',{mes:m,monto:v,motivo:document.getElementById('aMot').value.trim()||'Ajuste'});ok('Ajuste guardado.');return}
   if(t.id==='shCopy'){const txt=mensaje(sel);try{await navigator.clipboard.writeText(txt);ok('Texto copiado.')}catch(_){const r=document.createRange();r.selectNodeContents(document.getElementById('waTxt'));const s=getSelection();s.removeAllRanges();s.addRange(r)}return}
-  if(t.id==='shImg'){const cv=await drawCard(sel);const blob=await new Promise(r=>cv.toBlob(r,'image/png'));const file=new File([blob],'Resumen Ma '+mname(sel)+'.png',{type:'image/png'});
+  if(t.id==='dfImg'){const cv=await drawDafna(dsel);return compartirCanvas(cv,'Gastos Dafna '+mname(dsel)+'.png')}
+  if(t.id==='dfCopy'){const txt=mensajeDafna(dsel);try{await navigator.clipboard.writeText(txt);ok('Texto copiado.')}catch(_){}return}
+  if(t.id==='shImg'){const cv=await drawCard(sel);return compartirCanvas(cv,'Resumen Ma '+mname(sel)+'.png')}
+  if(t.id==='shImgOld'){const cv=await drawCard(sel);const blob=await new Promise(r=>cv.toBlob(r,'image/png'));const file=new File([blob],'Resumen Ma '+mname(sel)+'.png',{type:'image/png'});
     try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Resumen '+mname(sel)});return}}catch(e){if(e&&e.name==='AbortError')return}
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;document.body.appendChild(a);a.click();a.remove();ok('Imagen descargada. Mandala por WhatsApp.');return}
 });
@@ -511,6 +576,10 @@ function readF(){const g=id=>{const el=document.getElementById(id);return el?el.
 document.addEventListener('input',e=>{const id=e.target.id;if(['fMonto','fCom','fFecha','fOtra'].includes(id)){readF();const box=document.getElementById('impact');if(box)box.innerHTML=impactoHTML()}});
 document.addEventListener('change',async e=>{const t=e.target;
   if(t.id==='pMes'){P={mes:t.value,editId:P.editId};flash=null;render();return}
+  if(t.id==='dfPdf'&&t.files[0]){flash={t:'ok',x:'Leyendo el PDF…'};render();try{const r=parseStatement(await readPdf(t.files[0]));if(!r.secs.length)throw 0;lastParsed=r;abrirPick(r);flash=null}catch(_){flash={t:'err',x:'No pude leer el PDF.'}}render();return}
+  if(dpick&&t.id==='dfSec'){abrirPick(lastParsed,t.value);render();return}
+  if(dpick&&t.dataset.di!==undefined){dpick.items[+t.dataset.di].on=t.checked;render();return}
+  if(dpick&&t.dataset.dm!==undefined){const v=parseMonto(t.value);if(v>=0)dpick.items[+t.dataset.dm].monto=v;render();return}
   if(t.id==='pdfIn'&&t.files[0]){flash={t:'ok',x:'Leyendo el PDF…'};render();try{prepare(parseStatement(await readPdf(t.files[0])))}catch(_){flash={t:'err',x:'No pude leer el PDF. Mandámelo por el chat y lo cargo.'};parsed=null}render();return}
   if(!parsed)return;const sec=parsed.secs.find(s=>s.nombre===parsed.sec);
   if(t.id==='rSec'){parsed.sec=t.value;render();return}if(t.id==='rMes'){parsed.mes=t.value;render();return}
